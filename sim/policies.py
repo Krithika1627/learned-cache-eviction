@@ -1,4 +1,5 @@
 from collections import deque
+from collections import OrderedDict
 
 class EvictionPolicy:
     """
@@ -13,6 +14,9 @@ class EvictionPolicy:
 
     def choose_victim(self, cache, index):
         raise NotImplementedError
+    
+    def on_request(self, index):
+        pass
 
 
 class FIFOPolicy(EvictionPolicy):
@@ -38,3 +42,196 @@ class FIFOPolicy(EvictionPolicy):
         victim = self.insertion_order.popleft()
 
         return victim
+
+class Node:
+    def __init__(self, key):
+        self.key = key
+        self.prev = None
+        self.next = None
+
+
+class LRUPolicy(EvictionPolicy):
+    def __init__(self):
+        self.nodes = {}
+
+        self.head = Node(None)
+        self.tail = Node(None)
+
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def remove_node(self, node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def add_front(self, node):
+        node.next = self.head.next
+        node.prev = self.head
+
+        self.head.next.prev = node
+        self.head.next = node
+
+    def on_hit(self, object_id, index):
+        node = self.nodes[object_id]
+        self.remove_node(node)
+        self.add_front(node)
+
+    def on_insert(self, object_id, index):
+        node = Node(object_id)
+        self.nodes[object_id] = node
+        self.add_front(node)
+
+    def choose_victim(self, cache, index):
+        node = self.tail.prev
+
+        self.remove_node(node)
+        del self.nodes[node.key]
+
+        return node.key
+
+
+class FrequencyList:
+    def __init__(self):
+        self.head = Node(None)
+        self.tail = Node(None)
+
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def add_front(self, node):
+        node.next = self.head.next
+        node.prev = self.head
+
+        self.head.next.prev = node
+        self.head.next = node
+
+    def remove_node(self, node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def pop_lru(self):
+        node = self.tail.prev
+        self.remove_node(node)
+        return node
+
+    def is_empty(self):
+        return self.head.next == self.tail
+
+
+class LFUPolicy(EvictionPolicy):
+    def __init__(self):
+        self.nodes = {}
+        self.counts = {}
+        self.frequency_lists = {}
+        self.min_count = 0
+
+    def get_frequency_list(self, count):
+        if count not in self.frequency_lists:
+            self.frequency_lists[count] = FrequencyList()
+
+        return self.frequency_lists[count]
+
+    def on_hit(self, object_id, index):
+        old_count = self.counts[object_id]
+
+        old_list = self.frequency_lists[old_count]
+        node = self.nodes[object_id]
+
+        old_list.remove_node(node)
+
+        if old_list.is_empty() and old_count == self.min_count:
+            self.min_count += 1
+
+        new_count = old_count + 1
+
+        new_list = self.get_frequency_list(new_count)
+        new_list.add_front(node)
+
+        self.counts[object_id] = new_count
+
+    def on_insert(self, object_id, index):
+        node = Node(object_id)
+
+        self.nodes[object_id] = node
+        self.counts[object_id] = 1
+
+        frequency_list = self.get_frequency_list(1)
+        frequency_list.add_front(node)
+
+        self.min_count = 1
+
+    def choose_victim(self, cache, index):
+        frequency_list = self.frequency_lists[self.min_count]
+
+        node = frequency_list.pop_lru()
+        object_id = node.key
+
+        del self.nodes[object_id]
+        del self.counts[object_id]
+
+        return object_id
+
+
+
+class AgedLFUPolicy(LFUPolicy):
+    def __init__(self, aging_interval):
+        super().__init__()
+
+        if aging_interval <= 0:
+            raise ValueError("Aging interval must be positive")
+
+        self.aging_interval = aging_interval
+
+        # Maintains objects from least recently used to
+        # most recently used.
+        self.recency = OrderedDict()
+
+    def on_hit(self, object_id, index):
+        super().on_hit(object_id, index)
+
+        # Move this object to the most recently used position.
+        self.recency.move_to_end(object_id)
+
+    def on_insert(self, object_id, index):
+        super().on_insert(object_id, index)
+
+        self.recency[object_id] = None
+
+    def choose_victim(self, cache, index):
+        victim = super().choose_victim(cache, index)
+
+        del self.recency[victim]
+
+        return victim
+
+    def age_frequencies(self):
+        new_frequency_lists = {}
+
+        # Iterate from LRU to MRU.
+        # Adding each node to the front preserves recency
+        # order when multiple old frequencies merge.
+        for object_id in self.recency:
+
+            old_count = self.counts[object_id]
+            new_count = old_count // 2
+
+            self.counts[object_id] = new_count
+
+            if new_count not in new_frequency_lists:
+                new_frequency_lists[new_count] = FrequencyList()
+
+            node = self.nodes[object_id]
+            new_frequency_lists[new_count].add_front(node)
+
+        self.frequency_lists = new_frequency_lists
+
+        if self.frequency_lists:
+            self.min_count = min(self.frequency_lists)
+        else:
+            self.min_count = 0
+
+    def on_request(self, index):
+        # index is zero-based, so index + 1 is the
+        # number of requests processed so far.
+        if (index + 1) % self.aging_interval == 0:
+            self.age_frequencies()

@@ -60,5 +60,6 @@ def simulate(requests, capacity, policy, warmup):
 
         # Update seen for every request, including warm-up.
         seen.add(object_id)
+        policy.on_request(index)
 
     return hits, misses, compulsory, evictions

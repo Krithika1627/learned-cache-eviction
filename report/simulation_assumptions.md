@@ -22,6 +22,9 @@ This is not a reconstruction of Twitter's real cache behavior.
 - The cache starts empty.
 - On a miss with a full cache, the policy picks a victim and it is evicted before the new object is inserted. This order is identical for every policy.
 - Capacity from a fraction f of U: capacity = max(1, floor(f * U)). In code: max(1, (U * per_mille) // 1000), with per_mille = 1, 10, 50, 100 for 0.1%, 1%, 5%, 10%.
+- LFU tie-break: least recently used among the lowest-count objects.
+- LFU counts reset when an object is evicted.
+- Aged LFU halves all counts every K requests, with K = 10*C.
 
 ### Time and warm-up
 - "Time" in policies and features is the request index in the filtered list.
