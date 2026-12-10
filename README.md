@@ -37,4 +37,23 @@ Gap between LRU and Belady (the room available to a learned policy): 19.2, 15.3,
 - Belady is far above every online policy, and it needs future knowledge, so no real policy can reach it. A learned policy can only use past requests and should land between LRU and Belady.
 - These results come from one trace slice and may not hold on other workloads.
 
-Run: `python -m sim.run_fifo`, `python -m sim.run_lru`, `python -m sim.run_lfu`, `python -m sim.run_lfu_aged`, `python -m sim.run_belady`. Results are saved to `experiments/`.
+## Running the experiments
+
+Run every policy on a trace with one command:
+
+```
+python -m sim.run_experiment --trace traces/cluster052.csv
+```
+
+- Results are saved to `experiments/results_<trace name>.csv`. Use `--output` to choose another path.
+- `--max-requests N` loads only the first N raw records. The output name then includes N, so sliced runs never overwrite full runs.
+- Capacities are 0.1%, 1%, 5% and 10% of unique objects, computed with integer arithmetic.
+- Each capacity is checked automatically: hits plus misses equal the measured requests, compulsory misses match the trace, no policy exceeds the infinite-cache ceiling, and none beats Belady. The run stops if any check fails.
+
+The raw trace is not in git. Download `cluster052.csv` from the Twitter cache-trace repository and place it in `traces/` (see `traces/README.md`).
+
+## Tests
+
+```
+python -m pytest -v
+```
