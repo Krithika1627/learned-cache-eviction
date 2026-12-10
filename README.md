@@ -19,9 +19,29 @@ Full details, metric definitions and limitations: [report/simulation_assumptions
 | Aged LFU | LFU with all counts halved every K requests (K = 10*C) where C is cache size |
 | Belady OPT | Offline oracle that evicts the object whose next use is furthest in the future; uses a precomputed next-use table and a max-heap with lazy deletion. Optimal for equal-sized objects under this model, so it is the upper bound for any policy |
 
-## Results so far (cluster052, hit ratio)
+## Results (hit ratio, first 1,000,000 records of each trace)
 
-Measured-window infinite-cache ceiling: 0.7483. Capacity is the number of objects, taken as a fraction of unique objects.
+Capacity is the number of objects, taken as a fraction of unique objects. All results use the same rules: get/gets only, equal-sized objects, empty start, first 10% as warm-up. Every run checks its own invariants (hits plus misses equal measured requests, compulsory misses match the trace, no policy exceeds the infinite-cache ceiling or beats Belady).
+
+### Workloads
+
+| Cluster | Lookups | Unique objects | Top 1% of objects' share of requests | Infinite-cache ceiling | Best online policy |
+|---|---|---|---|---|---|
+| cluster052 | 921,543 | 246,291 | 40.1% (Gini 0.65) | 0.7483 | LRU at every capacity |
+| cluster017 | 996,770 | 99,997 | 52.4% (Gini 0.83) | 0.9158 | LFU at 0.1% and 1%, aged LFU at 5% and 10% |
+| cluster029 | 859,039 | 247,557 | 31.5% (Gini 0.64) | 0.7283 | LRU at every capacity |
+
+### Gap between Belady and the best online policy (percentage points)
+
+| Cluster | 0.1% | 1% | 5% | 10% |
+|---|---|---|---|---|
+| cluster052 | 19.2 | 15.3 | 12.4 | 10.7 |
+| cluster017 | 15.8 | 16.2 | 12.3 | 10.1 |
+| cluster029 | 12.8 | 11.8 | 13.0 | 11.5 |
+
+This gap is the room available to a learned policy. Against LRU alone, the cluster017 gaps are larger (22.2, 22.1, 15.3, 11.8).
+
+### cluster052
 
 | Capacity | FIFO | LRU | LFU | Aged LFU | Belady OPT |
 |---|---|---|---|---|---|
@@ -30,12 +50,30 @@ Measured-window infinite-cache ceiling: 0.7483. Capacity is the number of object
 | 12,314 (5%) | 0.5466 | 0.5777 | 0.4452 | 0.5504 | 0.7013 |
 | 24,629 (10%) | 0.5959 | 0.6274 | 0.5197 | 0.6084 | 0.7347 |
 
-Gap between LRU and Belady (the room available to a learned policy): 19.2, 15.3, 12.4 and 10.7 points at the four capacities.
+### cluster017
 
-- LRU is the strongest simple baseline at every capacity.
-- Plain LFU suffers frequency pollution. At capacity 2,462, 40.2% of the final cache had not been requested in the last 100,000 requests. Aging recovers most of the gap to LRU.
-- Belady is far above every online policy, and it needs future knowledge, so no real policy can reach it. A learned policy can only use past requests and should land between LRU and Belady.
-- These results come from one trace slice and may not hold on other workloads.
+| Capacity | FIFO | LRU | LFU | Aged LFU | Belady OPT |
+|---|---|---|---|---|---|
+| 99 (0.1%) | 0.1024 | 0.1135 | 0.1769 | 0.1306 | 0.3352 |
+| 999 (1%) | 0.3428 | 0.3897 | 0.4489 | 0.4361 | 0.6105 |
+| 4,999 (5%) | 0.5834 | 0.6387 | 0.6626 | 0.6684 | 0.7917 |
+| 9,999 (10%) | 0.6854 | 0.7365 | 0.7511 | 0.7536 | 0.8542 |
+
+### cluster029
+
+| Capacity | FIFO | LRU | LFU | Aged LFU | Belady OPT |
+|---|---|---|---|---|---|
+| 247 (0.1%) | 0.3331 | 0.3424 | 0.0390 | 0.3342 | 0.4702 |
+| 2,475 (1%) | 0.4484 | 0.4678 | 0.1462 | 0.4213 | 0.5859 |
+| 12,377 (5%) | 0.5327 | 0.5505 | 0.3436 | 0.5104 | 0.6805 |
+| 24,755 (10%) | 0.5744 | 0.5975 | 0.4401 | 0.5876 | 0.7127 |
+
+### Findings so far
+
+- **No universal winner:** LRU wins on clusters052 and 029; LFU variants win on cluster017.
+- **LFU is workload-sensitive:** Frequency pollution hurts LFU, while aging improves results on cluster052.
+- **Belady upper bound:** Stays 10.1–19.2 percentage points above the best online policy.
+- **Limitations:** Writes, deletes and object sizes are ignored; only the first million records of each cluster are evaluated.
 
 ## Running the experiments
 
@@ -50,7 +88,7 @@ python -m sim.run_experiment --trace traces/cluster052.csv
 - Capacities are 0.1%, 1%, 5% and 10% of unique objects, computed with integer arithmetic.
 - Each capacity is checked automatically: hits plus misses equal the measured requests, compulsory misses match the trace, no policy exceeds the infinite-cache ceiling, and none beats Belady. The run stops if any check fails.
 
-The raw trace is not in git. Download `cluster052.csv` from the Twitter cache-trace repository and place it in `traces/` (see `traces/README.md`).
+The raw trace is not in git. Download traces from the Twitter cache-trace repository and place it in `traces/` (see `traces/README.md`).
 
 ## Tests
 
