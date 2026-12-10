@@ -1,5 +1,7 @@
 from collections import deque
 from collections import OrderedDict
+from itertools import count
+import heapq
 
 class EvictionPolicy:
     """
@@ -235,3 +237,64 @@ class AgedLFUPolicy(LFUPolicy):
         # number of requests processed so far.
         if (index + 1) % self.aging_interval == 0:
             self.age_frequencies()
+
+
+
+def build_next_use(requests):
+    n = len(requests)
+
+    next_use = [n] * n
+    last_seen = {}
+
+    for i in range(n - 1, -1, -1):
+        object_id = requests[i]
+
+        if object_id in last_seen:
+            next_use[i] = last_seen[object_id]
+
+        last_seen[object_id] = i
+
+    return next_use
+
+
+class BeladyPolicy(EvictionPolicy):
+    def __init__(self, requests):
+        self.next_use = build_next_use(requests)
+
+        self.heap = []
+        self.current_next = {}
+        self.sequence = count()
+
+    def update(self, object_id, index):
+        future_index = self.next_use[index]
+
+        self.current_next[object_id] = future_index
+
+        heapq.heappush(
+            self.heap,
+            (-future_index, next(self.sequence), object_id)
+        )
+
+    def on_hit(self, object_id, index):
+        self.update(object_id, index)
+
+    def on_insert(self, object_id, index):
+        self.update(object_id, index)
+
+    def choose_victim(self, cache, index):
+        while self.heap:
+            negative_next, _, object_id = heapq.heappop(self.heap)
+
+            future_index = -negative_next
+
+            # Ignore stale entries.
+            if object_id not in cache:
+                continue
+
+            if self.current_next.get(object_id) != future_index:
+                continue
+
+            del self.current_next[object_id]
+            return object_id
+
+        raise RuntimeError("Belady heap is empty")
