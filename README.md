@@ -95,3 +95,40 @@ The raw trace is not in git. Download traces from the Twitter cache-trace reposi
 ```
 python -m pytest -v
 ```
+
+## Learned policy (in progress)
+
+An ML eviction policy that predicts how soon each cached object will be requested again, and evicts the one predicted to be furthest away. The full design is in [report/learned_eviction_policy_design.md](report/learned_eviction_policy_design.md).
+
+**Setup**
+- The filtered requests are split by index: train 0–40%, validation 40–50%, test 50–100%. Every policy is scored only on the test window.
+- Label: `log(1 + min(distance to next request, W))`. Objects not requested again within the horizon `W` get the cap. A sample at index `t` is only used if `t + W` falls inside its own region, so no label sees the validation or test window.
+- Each sampled eviction event has 32 random cached objects as candidates. Features use past requests only: time since last access, access count, the last three gaps, mean gap, time in cache and decayed frequency at three half-lives (1,000, 10,000 and 100,000 requests).
+- `FeatureState` keeps access history across evictions and resets insertion time when an object is reinserted. The training-data generator and the policy use the same class.
+
+**Training data (cluster052, 1% capacity = 2,462 objects)**
+
+| | Train | Validation |
+|---|---|---|
+| Horizon W | 17,784 | 17,784 |
+| Sampled events | 38,379 | 8,085 |
+| Rows | 1,228,128 | 258,720 |
+| Labels capped at W | 69.0% | 68.9% |
+
+Samples are generated while LRU runs, so they come from LRU's cache states. A model driving the cache will visit different states, which is a known limitation.
+
+**Generate and check the data**
+
+```
+python3 -m train.generate_samples --trace traces/cluster052.csv --capacity-fraction 0.01
+python3 -m train.generate_samples --trace traces/cluster052.csv --capacity-fraction 0.01 --region validation
+
+python3 -m train.check_samples --file data/cluster052_cap1_samples.csv.gz \
+    --horizon 17784 --boundary 368617 --validation-boundary 460771 --region train
+python3 -m train.check_samples --file data/cluster052_cap1_validation.csv.gz \
+    --horizon 17784 --boundary 368617 --validation-boundary 460771 --region validation
+```
+
+The checker confirms 32 candidates per event, that every sampled index stays inside its region with `t + W` before the boundary, and that each label matches its distance.
+
+**Status:** data generation and checks are complete (27 tests pass). Next: train LightGBM and run the validation comparison (model vs LRU vs random vs oracle victim choice), then the learned policy on the test window.

@@ -1,0 +1,48 @@
+{
+    "trace": "traces/cluster052",
+    "raw_records_loaded": 1000000,
+    "unique_objects": 246291,
+    "split_fractions": {
+        "train_end": 0.40,
+        "validation_end": 0.50
+    },
+    "sampling_seed": 42,
+    "horizon_formula": "min(4 * capacity / train_lru_miss_ratio, 0.10 * n)",
+    "eligible_eviction_events": {
+        "training": 191898,
+        "validation": 40425
+    },
+    "label": "log1p(min(distance, W))",
+    "features": [
+        "time_since_last_access",
+        "access_count",
+        "gap_1",
+        "gap_2",
+        "gap_3",
+        "mean_gap",
+        "time_in_cache",
+        "decayed_1000",
+        "decayed_10000",
+        "decayed_100000"
+    ],
+    "capacity_fraction": 0.01,
+    "capacity": 2462,
+    "total_filtered_requests": 921543,
+    "train_boundary": 368617,
+    "validation_boundary": 460771,
+    "training_miss_ratio": 0.5537,
+    "horizon": 17784,
+    "sampling_interval": 5,
+    "candidate_count": 32,
+    "seed": 42,
+    "training": {
+        "sampled_events": 38379,
+        "row_count": 1228128,
+        "capped_fraction": 0.6902
+    },
+    "validation": {
+        "sampled_events": 8085,
+        "row_count": 258720,
+        "capped_fraction": 0.6885
+    }
+}

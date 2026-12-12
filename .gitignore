@@ -7,4 +7,4 @@ __pycache__/
 traces/*
 !traces/.gitkeep
 
-# Generated experiment outputs
+data/
