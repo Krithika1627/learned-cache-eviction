@@ -172,15 +172,16 @@ def generate_samples(trace_path, capacity_fraction, output_path, region):
     if region == "train":
         label_requests = training_requests
         replay_requests = training_requests
-    else:
-        validation_requests = requests[
+
+    elif region == "validation":
+        label_requests = requests[
             train_boundary:validation_boundary
         ]
+        replay_requests = requests[:validation_boundary]
 
-        label_requests = validation_requests
-
-    # Replay from index 0 to preserve cache and feature history.
-    replay_requests = requests[:validation_boundary]
+    else:  # test
+        label_requests = requests[validation_boundary:]
+        replay_requests = requests
 
     occurrence_positions = build_occurrence_positions(
         label_requests
@@ -263,10 +264,17 @@ def generate_samples(trace_path, capacity_fraction, output_path, region):
                 # Only eligible events contribute to m.
                 if region == "train":
                     eligible = index + horizon < train_boundary
-                else:
+
+                elif region == "validation":
                     eligible = (
                         index >= train_boundary
                         and index + horizon < validation_boundary
+                    )
+
+                else:  # test
+                    eligible = (
+                        index >= validation_boundary
+                        and index + horizon < n
                     )
 
                 if eligible:
@@ -292,9 +300,12 @@ def generate_samples(trace_path, capacity_fraction, output_path, region):
 
                             if region == "train":
                                 label_index = index
-                            else:
-                                # Validation occurrence positions start at local index 0.
+
+                            elif region == "validation":
                                 label_index = index - train_boundary
+
+                            else:  # test
+                                label_index = index - validation_boundary
 
                             distance, label = get_label(
                                 candidate,
@@ -412,7 +423,7 @@ if __name__ == "__main__":
 
     parser.add_argument(
         "--region",
-        choices=["train", "validation"],
+        choices=["train", "validation", "test"],
         default="train"
     )
 
@@ -426,8 +437,12 @@ if __name__ == "__main__":
     if args.output is None:
         if args.region == "train":
             output_path = "data/cluster052_cap1_samples.csv.gz"
-        else:
+
+        elif args.region == "validation":
             output_path = "data/cluster052_cap1_validation.csv.gz"
+
+        else:
+            output_path = "data/cluster052_cap1_test.csv.gz"
     else:
         output_path = args.output
 

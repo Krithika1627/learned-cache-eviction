@@ -131,4 +131,29 @@ python3 -m train.check_samples --file data/cluster052_cap1_validation.csv.gz \
 
 The checker confirms 32 candidates per event, that every sampled index stays inside its region with `t + W` before the boundary, and that each label matches its distance.
 
-**Status:** data generation and checks are complete (27 tests pass). Next: train LightGBM and run the validation comparison (model vs LRU vs random vs oracle victim choice), then the learned policy on the test window.
+### Model and offline validation (cluster052, 1% capacity)
+
+LightGBM regression (31 leaves, learning rate 0.05, early stopping on the validation samples; best iteration 112). Trained on the 1,228,128 training rows only.
+
+**Offline check:** for each sampled eviction event, every method picks one victim from the same 32 candidates. A pick is a "bad eviction" if that object is requested again within the horizon W (17,784 requests).
+
+| Method | Validation (8,085 events) | Test (49,402 events) |
+|---|---|---|
+| Random | 30.66% | 31.26% |
+| LRU | 23.10% | 22.59% |
+| Model | 3.46% | 3.68% |
+| Oracle | 0.00% | 0.00% |
+
+- Top features by gain: `decayed_100000`, `mean_gap`, `time_since_last_access`. Gain importance is not causal, because the features are correlated. The feature ablation will test them properly.
+- This is an offline proxy on cache states produced by LRU, not a hit-ratio result. Most candidates are not reused within W, so the metric is easy to saturate. Real hit ratios come from running the model inside the simulator.
+- The test samples were not used for training or tuning.
+
+```
+python3 -m train.train_model
+python3 -m train.generate_samples --trace traces/cluster052.csv --capacity-fraction 0.01 --region test --output data/cluster052_cap1_test.csv.gz
+python3 -m train.evaluate_test
+```
+
+Results are saved to `experiments/validation_cluster052_cap1.json` and `experiments/test_cluster052_cap1.json`.
+
+**Status:** model trained and validated offline. Next: run the learned policy inside the simulator on the test window and compare hit ratios against LRU, the best online policy and Belady.

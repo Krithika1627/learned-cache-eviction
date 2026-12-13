@@ -5,7 +5,7 @@ import math
 from collections import Counter
 
 
-def check_samples(path, horizon, train_boundary, validation_boundary, candidates, region):
+def check_samples(path, horizon, train_boundary, validation_boundary, total_requests, candidates, region):
     event_counts = Counter()
     event_indices = {}
     rows = 0
@@ -34,10 +34,17 @@ def check_samples(path, horizon, train_boundary, validation_boundary, candidates
                     index + horizon < train_boundary
                     and index < train_boundary
                 )
-            else:
+
+            elif region == "validation":
                 valid = (
                     index >= train_boundary
                     and index + horizon < validation_boundary
+                )
+
+            else:  # test
+                valid = (
+                    index >= validation_boundary
+                    and index + horizon < total_requests
                 )
 
             if not valid:
@@ -71,7 +78,17 @@ if __name__ == "__main__":
     parser.add_argument("--boundary", type=int, required=True)
     parser.add_argument("--validation-boundary", type=int, required=True)
     parser.add_argument("--candidates", type=int, default=32)
-    parser.add_argument("--region", choices=["train", "validation"], default="train")
+    parser.add_argument(
+        "--total-requests",
+        type=int,
+        required=True
+    )
+
+    parser.add_argument(
+        "--region",
+        choices=["train", "validation", "test"],
+        default="train"
+    )    
     args = parser.parse_args()
 
     check_samples(
@@ -79,6 +96,7 @@ if __name__ == "__main__":
         args.horizon,
         args.boundary,
         args.validation_boundary,
+        args.total_requests,
         args.candidates,
         args.region
     )

@@ -83,3 +83,21 @@ def test_decay():
     assert math.isclose(features["decayed_1000"], expected_1000)
     assert math.isclose(features["decayed_10000"], expected_10000)
     assert math.isclose(features["decayed_100000"], expected_100000)
+
+def test_get_label():
+    from train.generate_samples import get_label, build_occurrence_positions
+
+    requests = ["A", "B", "A", "C", "B", "A"]
+    positions = build_occurrence_positions(requests)
+
+    # B at index 1 is next requested at index 4.
+    distance, label = get_label("B", 1, 10, positions)
+
+    assert distance == 3
+    assert math.isclose(label, math.log1p(3))
+
+    # A at index 5 has no future occurrence.
+    distance, label = get_label("A", 5, 10, positions)
+
+    assert distance == 10
+    assert math.isclose(label, math.log1p(10))
