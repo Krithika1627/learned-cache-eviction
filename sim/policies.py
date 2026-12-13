@@ -20,6 +20,9 @@ class EvictionPolicy:
     def on_request(self, index):
         pass
 
+    def on_evict(self, object_id):
+        pass
+
 
 class FIFOPolicy(EvictionPolicy):
     """
@@ -84,13 +87,18 @@ class LRUPolicy(EvictionPolicy):
         self.add_front(node)
 
     def choose_victim(self, cache, index):
-        node = self.tail.prev
+        victim = self.tail.prev.key
+        return self.remove(victim)
 
+    def remove(self, object_id):
+        if object_id not in self.nodes:
+            raise KeyError(f"Object {object_id} not found in LRU")
+
+        node = self.nodes[object_id]
         self.remove_node(node)
-        del self.nodes[node.key]
+        del self.nodes[object_id]
 
-        return node.key
-
+        return object_id
 
 class FrequencyList:
     def __init__(self):

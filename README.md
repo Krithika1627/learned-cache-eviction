@@ -156,4 +156,22 @@ python3 -m train.evaluate_test
 
 Results are saved to `experiments/validation_cluster052_cap1.json` and `experiments/test_cluster052_cap1.json`.
 
-**Status:** model trained and validated offline. Next: run the learned policy inside the simulator on the test window and compare hit ratios against LRU, the best online policy and Belady.
+### Learned policy in the simulator (cluster052, 1% capacity = 2,462 objects)
+
+Test window = last 50% of requests; all policies start from an empty cache and are scored only on that window. The learned policy acts like LRU before the window starts.
+
+| Policy | Hit ratio |
+|---|---|
+| FIFO | 0.4156 |
+| LRU | 0.4421 |
+| LFU | 0.3056 |
+| Aged LFU | 0.4151 |
+| **Learned (LightGBM, mean of 3 seeds)** | **0.4880** |
+| Belady OPT | 0.5966 |
+
+- Learned vs LRU: +4.6 points. Gap closed against LRU (also the best online baseline here): about 30%.
+- Seeds 42, 43 and 44 give 0.4879 to 0.4881, so candidate sampling barely matters.
+- Eviction cost in Python (sampling, features, model call): mean about 185 µs, p99 212–242 µs.
+- One cluster and one capacity so far. The model was trained on the first 40% only.
+
+Run: `python3 -m sim.run_learned_experiment`. Results go to `experiments/learned_cluster052_cap1.csv`.

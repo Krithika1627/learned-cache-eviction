@@ -50,6 +50,7 @@ def simulate(requests, capacity, policy, warmup):
             if len(cache) >= capacity:
                 victim = policy.choose_victim(cache, index)
                 del cache[victim]
+                policy.on_evict(victim)
 
                 if counted:
                     evictions += 1
