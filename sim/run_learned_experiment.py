@@ -1,7 +1,6 @@
 
 import argparse
 import csv
-import json
 import statistics
 from pathlib import Path
 
@@ -22,8 +21,6 @@ from sim.learned_policy import LearnedPolicy
 
 
 SEEDS = [42, 43, 44]
-CAPACITY_FRACTION = 0.01
-MODEL_PATH = "models/cluster052_cap1_lightgbm.txt"
 
 
 def percentile_99(values):
@@ -32,24 +29,28 @@ def percentile_99(values):
     return float(np.percentile(values, 99))
 
 
-def run_experiment(trace_path, output_path):
+def run_experiment(trace_path, capacity_fraction, model_path, output_path):
     records = load_trace(trace_path)
     requests = filter_lookup_requests(records)
 
     total_requests = len(requests)
     unique_objects = len(set(requests))
 
-    capacity = max(1, int(CAPACITY_FRACTION * unique_objects))
+    if total_requests == 0 or unique_objects == 0:
+        raise ValueError("Trace contains no lookup requests.")
+
+    capacity = max(1, int(capacity_fraction * unique_objects))
     warmup = int(total_requests * 0.50)
 
-    model = lgb.Booster(model_file=MODEL_PATH)
+    model = lgb.Booster(model_file=model_path)
 
     print("Trace:", trace_path)
     print("Requests:", total_requests)
     print("Unique objects:", unique_objects)
     print("Capacity:", capacity)
+    print("Capacity fraction:", capacity_fraction)
     print("Warm-up:", warmup)
-    print("Model:", MODEL_PATH)
+    print("Model:", model_path)
     print()
 
     baseline_policies = {
@@ -139,7 +140,7 @@ def run_experiment(trace_path, output_path):
         f"{statistics.mean(learned_hit_ratios):.4f}"
     )
 
-        # Validate experiment results
+    # Validate experiment results
     measured_requests = total_requests - warmup
 
     for row in results:
@@ -179,16 +180,16 @@ def run_experiment(trace_path, output_path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument(
-        "--trace",
-        default="traces/cluster052.csv"
-    )
-
-    parser.add_argument(
-        "--output",
-        default="experiments/learned_cluster052_cap1.csv"
-    )
+    parser.add_argument("--trace", required=True)
+    parser.add_argument("--capacity-fraction", type=float, required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--output", required=True)
 
     args = parser.parse_args()
 
-    run_experiment(args.trace, args.output)
+    run_experiment(
+        args.trace,
+        args.capacity_fraction,
+        args.model,
+        args.output
+    )

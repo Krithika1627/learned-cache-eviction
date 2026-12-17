@@ -17,7 +17,7 @@ At eviction time `t`, for a cached object `x`:
 
 - `W` is a fixed horizon. An object that is never requested again, or not requested within `W`, gets `distance = W`.
 - This is a "relaxed Belady" target: all objects reused beyond `W` count as equally far.
-- Initial choice: `W = min(4 * capacity / LRU_miss_ratio_on_train, 10% of filtered requests)`, rounded. Record `W` per (cluster, capacity) and the fraction of labels that hit `W`.
+- Initial choice: `W = min(4 * capacity / LRU_miss_ratio_on_train, 5% of filtered requests)`, rounded. Record `W` per (cluster, capacity) and the fraction of labels that hit `W`.
 
 ### No-leakage rule
 - Training samples are generated only at times `t` with `t + W < train_boundary`, where `train_boundary` is the 40% index. Validation samples use `t` with `train_boundary <= t` and `t + W < validation_boundary`, where `validation_boundary` is the 50% index.

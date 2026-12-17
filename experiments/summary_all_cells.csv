@@ -1,0 +1,13 @@
+cluster,capacity_percent,best_online,best_online_hit_ratio,learned_hit_ratio,belady_hit_ratio,points_over_best,gap_closed_vs_best,gap_closed_vs_lru
+cluster052,0.1,LRU,0.2253,0.2706,0.4177,4.526,23.5,23.5
+cluster052,1,LRU,0.4421,0.488,0.5966,4.591,29.7,29.7
+cluster052,5,LRU,0.5742,0.6265,0.7011,5.234,41.2,41.2
+cluster052,10,LRU,0.6243,0.6742,0.7456,4.984,41.1,41.1
+cluster029,0.1,LRU,0.3416,0.3438,0.467,0.223,1.8,1.8
+cluster029,1,LRU,0.4638,0.4962,0.5822,3.242,27.4,27.4
+cluster029,5,LRU,0.5465,0.604,0.6806,5.747,42.9,42.9
+cluster029,10,LRU,0.5937,0.6485,0.7243,5.481,42.0,42.0
+cluster017,0.1,LFU,0.1724,0.2538,0.3356,8.143,49.9,63.0
+cluster017,1,LFU,0.4432,0.5249,0.6106,8.17,48.8,61.2
+cluster017,5,Aged LFU,0.6671,0.7211,0.7917,5.391,43.3,53.8
+cluster017,10,Aged LFU,0.7528,0.788,0.8544,3.523,34.7,43.8

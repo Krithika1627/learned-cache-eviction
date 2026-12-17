@@ -1,17 +1,12 @@
+import argparse
 import json
 import random
 from pathlib import Path
 
 import lightgbm as lgb
-import numpy as np
 import pandas as pd
 
 
-TRAIN_FILE = "data/cluster052_cap1_samples.csv.gz"
-VALIDATION_FILE = "data/cluster052_cap1_validation.csv.gz"
-OUTPUT_FILE = "experiments/validation_cluster052_cap1.json"
-
-HORIZON = 17784
 CANDIDATE_COUNT = 32
 SEED = 42
 
@@ -29,7 +24,7 @@ FEATURES = [
 ]
 
 
-def evaluate_policies(validation):
+def evaluate_policies(validation, horizon):
     rng = random.Random(SEED)
 
     bad_counts = {
@@ -50,18 +45,16 @@ def evaluate_policies(validation):
 
         event_count += 1
 
-        # Random policy
-        random_position = rng.randrange(len(group))
-        random_row = group.iloc[random_position]
-
-        # LRU: evict the least recently accessed object
-        lru_row = group.loc[group["time_since_last_access"].idxmax()]
-
-        # Model: evict the object with the largest predicted distance
-        model_row = group.loc[group["prediction"].idxmax()]
-
-        # Oracle: evict the object with the largest actual distance
-        oracle_row = group.loc[group["distance"].idxmax()]
+        random_row = group.iloc[rng.randrange(len(group))]
+        lru_row = group.loc[
+            group["time_since_last_access"].idxmax()
+        ]
+        model_row = group.loc[
+            group["prediction"].idxmax()
+        ]
+        oracle_row = group.loc[
+            group["distance"].idxmax()
+        ]
 
         chosen_rows = {
             "random": random_row,
@@ -71,23 +64,39 @@ def evaluate_policies(validation):
         }
 
         for policy, row in chosen_rows.items():
-            if row["distance"] < HORIZON:
+            if row["distance"] < horizon:
                 bad_counts[policy] += 1
 
-    return {
+    if event_count == 0:
+        raise ValueError("No validation events found.")
+
+    rates = {
         policy: bad_counts[policy] / event_count
         for policy in bad_counts
-    }, event_count
+    }
+
+    return rates, event_count
 
 
 def main():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("--train-file", required=True)
+    parser.add_argument("--validation-file", required=True)
+    parser.add_argument("--horizon", type=int, required=True)
+    parser.add_argument("--model-output", required=True)
+    parser.add_argument("--results-output", required=True)
+
+    args = parser.parse_args()
+
     print("Loading datasets...")
 
-    train = pd.read_csv(TRAIN_FILE)
-    validation = pd.read_csv(VALIDATION_FILE)
+    train = pd.read_csv(args.train_file)
+    validation = pd.read_csv(args.validation_file)
 
     print(f"Training rows: {len(train):,}")
     print(f"Validation rows: {len(validation):,}")
+    print(f"Horizon: {args.horizon:,}")
 
     X_train = train[FEATURES]
     y_train = train["label"]
@@ -128,7 +137,10 @@ def main():
 
     print("Evaluating eviction policies...")
 
-    bad_rates, event_count = evaluate_policies(validation)
+    bad_rates, event_count = evaluate_policies(
+        validation,
+        args.horizon
+    )
 
     print(f"\nValidation events: {event_count:,}")
     print("\nBad-eviction rates:")
@@ -167,7 +179,7 @@ def main():
         print(f"{feature:>25}: {values['gain']:.2f}")
 
     results = {
-        "horizon": HORIZON,
+        "horizon": args.horizon,
         "candidate_count": CANDIDATE_COUNT,
         "training_rows": len(train),
         "validation_rows": len(validation),
@@ -177,21 +189,20 @@ def main():
         "feature_importance": importances
     }
 
-    output_path = Path(OUTPUT_FILE)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    results_path = Path(args.results_output)
+    results_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with output_path.open("w") as file:
+    with results_path.open("w") as file:
         json.dump(results, file, indent=4)
 
-    print(f"\nResults saved to {OUTPUT_FILE}")
-    model_dir = Path("models")
-    model_dir.mkdir(parents=True, exist_ok=True)
+    model_path = Path(args.model_output)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
 
-    model.booster_.save_model(
-        "models/cluster052_cap1_lightgbm.txt"
-    )
+    booster.save_model(str(model_path))
+
+    print(f"\nResults saved to: {results_path}")
+    print(f"Model saved to: {model_path}")
 
 
 if __name__ == "__main__":
     main()
-    

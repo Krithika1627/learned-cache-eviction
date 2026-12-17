@@ -1,0 +1,13 @@
+{
+    "horizon": 18691,
+    "candidate_count": 32,
+    "test_rows": 1761984,
+    "test_events": 55062,
+    "bad_eviction_rates": {
+        "random": 0.21426755294032182,
+        "lru": 0.14727034978751227,
+        "model": 0.022574552322836075,
+        "oracle": 0.0
+    },
+    "model_improvement_over_lru_percent": 84.6713528178567
+}

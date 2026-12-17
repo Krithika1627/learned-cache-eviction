@@ -124,7 +124,7 @@ def generate_samples(trace_path, capacity_fraction, output_path, region):
 
     miss_ratio = misses / len(training_requests)
 
-    max_horizon = int(0.10 * n)
+    max_horizon = int(0.05 * n)
 
     horizon = round(
         min(

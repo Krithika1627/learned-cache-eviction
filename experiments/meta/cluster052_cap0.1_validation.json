@@ -1,0 +1,56 @@
+{
+    "horizon": 1276,
+    "candidate_count": 32,
+    "training_rows": 1293920,
+    "validation_rows": 310080,
+    "validation_events": 9690,
+    "best_iteration": 207,
+    "bad_eviction_rates": {
+        "random": 0.24726522187822497,
+        "lru": 0.18782249742002063,
+        "model": 0.051702786377708976,
+        "oracle": 0.0
+    },
+    "feature_importance": {
+        "decayed_10000": {
+            "gain": 2135521.1768701077,
+            "split": 466
+        },
+        "decayed_1000": {
+            "gain": 754069.8956198692,
+            "split": 522
+        },
+        "time_since_last_access": {
+            "gain": 163257.87129497528,
+            "split": 584
+        },
+        "mean_gap": {
+            "gain": 119154.39506649971,
+            "split": 951
+        },
+        "gap_1": {
+            "gain": 71238.03310155869,
+            "split": 934
+        },
+        "gap_2": {
+            "gain": 48607.585290431976,
+            "split": 849
+        },
+        "gap_3": {
+            "gain": 34527.198014736176,
+            "split": 806
+        },
+        "decayed_100000": {
+            "gain": 34186.090961933136,
+            "split": 273
+        },
+        "access_count": {
+            "gain": 16294.930769205093,
+            "split": 559
+        },
+        "time_in_cache": {
+            "gain": 12921.736728906631,
+            "split": 266
+        }
+    }
+}

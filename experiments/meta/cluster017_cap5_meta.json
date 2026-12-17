@@ -1,0 +1,23 @@
+{
+    "cluster": "cluster017",
+    "trace": "/Users/krithika/learned-cache-eviction/traces/cluster017.csv",
+    "capacity_fraction": 0.05,
+    "total_requests": 996770,
+    "unique_objects": 99997,
+    "capacity": 4999,
+    "train_boundary": 398708,
+    "validation_boundary": 498385,
+    "training_lru_miss_ratio": 0.36649628299407083,
+    "horizon": 49838,
+    "candidate_count": 32,
+    "random_seed": 42,
+    "files": {
+        "train_samples": "/Users/krithika/learned-cache-eviction/data/cluster017_cap5_samples.csv.gz",
+        "validation_samples": "/Users/krithika/learned-cache-eviction/data/cluster017_cap5_validation.csv.gz",
+        "test_samples": "/Users/krithika/learned-cache-eviction/data/cluster017_cap5_test.csv.gz",
+        "model": "/Users/krithika/learned-cache-eviction/models/cluster017_cap5_lightgbm.txt",
+        "validation_results": "/Users/krithika/learned-cache-eviction/experiments/meta/cluster017_cap5_validation.json",
+        "test_results": "/Users/krithika/learned-cache-eviction/experiments/meta/cluster017_cap5_test_evaluation.json",
+        "simulation_results": "/Users/krithika/learned-cache-eviction/experiments/results/cluster017_cap5_results.csv"
+    }
+}

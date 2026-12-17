@@ -1,4 +1,4 @@
-
+import argparse
 import json
 import random
 from pathlib import Path
@@ -7,11 +7,6 @@ import lightgbm as lgb
 import pandas as pd
 
 
-TEST_FILE = "data/cluster052_cap1_test.csv.gz"
-MODEL_FILE = "models/cluster052_cap1_lightgbm.txt"
-OUTPUT_FILE = "experiments/test_cluster052_cap1.json"
-
-HORIZON = 17784
 CANDIDATE_COUNT = 32
 SEED = 42
 
@@ -29,7 +24,7 @@ FEATURES = [
 ]
 
 
-def evaluate_policies(data):
+def evaluate_policies(data, horizon):
     rng = random.Random(SEED)
 
     bad_counts = {
@@ -50,15 +45,12 @@ def evaluate_policies(data):
         event_count += 1
 
         random_row = group.iloc[rng.randrange(len(group))]
-
         lru_row = group.loc[
             group["time_since_last_access"].idxmax()
         ]
-
         model_row = group.loc[
             group["prediction"].idxmax()
         ]
-
         oracle_row = group.loc[
             group["distance"].idxmax()
         ]
@@ -71,8 +63,11 @@ def evaluate_policies(data):
         }
 
         for policy, row in chosen.items():
-            if row["distance"] < HORIZON:
+            if row["distance"] < horizon:
                 bad_counts[policy] += 1
+
+    if event_count == 0:
+        raise ValueError("No test events found.")
 
     rates = {
         policy: bad_counts[policy] / event_count
@@ -83,28 +78,36 @@ def evaluate_policies(data):
 
 
 def main():
-    print("Loading test dataset...")
+    parser = argparse.ArgumentParser()
 
-    data = pd.read_csv(TEST_FILE)
+    parser.add_argument("--test-file", required=True)
+    parser.add_argument("--model-file", required=True)
+    parser.add_argument("--horizon", type=int, required=True)
+    parser.add_argument("--output", required=True)
+
+    args = parser.parse_args()
+
+    print("Loading test dataset...")
+    data = pd.read_csv(args.test_file)
 
     print(f"Test rows: {len(data):,}")
 
     print("\nLoading saved model...")
-
-    model = lgb.Booster(model_file=MODEL_FILE)
+    model = lgb.Booster(model_file=args.model_file)
 
     print("Model loaded.")
 
     print("\nPredicting test candidates...")
-
     data["prediction"] = model.predict(
         data[FEATURES],
         num_threads=2
     )
 
     print("\nEvaluating policies...")
-
-    rates, event_count = evaluate_policies(data)
+    rates, event_count = evaluate_policies(
+        data,
+        args.horizon
+    )
 
     print(f"\nTest events: {event_count:,}")
     print("\nBad-eviction rates:")
@@ -117,12 +120,10 @@ def main():
         if rates["lru"] > 0 else 0
     )
 
-    print(
-        f"\nModel improvement over LRU: {improvement:.2f}%"
-    )
+    print(f"\nModel improvement over LRU: {improvement:.2f}%")
 
     results = {
-        "horizon": HORIZON,
+        "horizon": args.horizon,
         "candidate_count": CANDIDATE_COUNT,
         "test_rows": len(data),
         "test_events": event_count,
@@ -130,13 +131,13 @@ def main():
         "model_improvement_over_lru_percent": improvement
     }
 
-    output_path = Path(OUTPUT_FILE)
+    output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with output_path.open("w") as file:
         json.dump(results, file, indent=4)
 
-    print(f"\nResults saved to {OUTPUT_FILE}")
+    print(f"\nResults saved to: {output_path}")
 
 
 if __name__ == "__main__":
