@@ -1,4 +1,4 @@
-def simulate(requests, capacity, policy, warmup):
+def simulate(requests, capacity, policy, warmup, end_index=None):
     """
     Simulate a cache using the given eviction policy.
 
@@ -27,7 +27,18 @@ def simulate(requests, capacity, policy, warmup):
     # Tracks every object seen, including during warm-up.
     seen = set()
 
-    for index in range(len(requests)):
+    if end_index is None:
+        end_index = len(requests)
+
+    if end_index < 0 or end_index > len(requests):
+        raise ValueError("Invalid simulation end index.")
+
+    if warmup >= end_index:
+        if end_index == len(requests):
+            return 0, 0, 0, 0
+        raise ValueError("Warm-up must be smaller than end index.")
+
+    for index in range(end_index):
         object_id = requests[index]
 
         # Ignore metrics during warm-up, but still update cache state.

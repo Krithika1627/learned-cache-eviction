@@ -1,4 +1,3 @@
-
 import argparse
 import csv
 import statistics
@@ -29,7 +28,20 @@ def percentile_99(values):
     return float(np.percentile(values, 99))
 
 
-def run_experiment(trace_path, capacity_fraction, model_path, output_path):
+def run_experiment(
+    trace_path,
+    capacity_fraction,
+    model_path,
+    output_path,
+    candidate_count,
+    region="test",
+):
+    if candidate_count < 1:
+        raise ValueError("Candidate count must be at least 1.")
+
+    if region not in ("validation", "test"):
+        raise ValueError("Region must be 'validation' or 'test'.")
+
     records = load_trace(trace_path)
     requests = filter_lookup_requests(records)
 
@@ -40,7 +52,16 @@ def run_experiment(trace_path, capacity_fraction, model_path, output_path):
         raise ValueError("Trace contains no lookup requests.")
 
     capacity = max(1, int(capacity_fraction * unique_objects))
-    warmup = int(total_requests * 0.50)
+
+    if region == "validation":
+        warmup = int(total_requests * 0.40)
+        end_index = int(total_requests * 0.50)
+    else:
+        warmup = int(total_requests * 0.50)
+        end_index = total_requests
+
+    if warmup >= end_index:
+        raise ValueError("Trace is too short for the selected evaluation region.")
 
     model = lgb.Booster(model_file=model_path)
 
@@ -49,47 +70,57 @@ def run_experiment(trace_path, capacity_fraction, model_path, output_path):
     print("Unique objects:", unique_objects)
     print("Capacity:", capacity)
     print("Capacity fraction:", capacity_fraction)
+    print("Region:", region)
     print("Warm-up:", warmup)
+    print("End index:", end_index)
+    print("Measured requests:", end_index - warmup)
+    print("Candidate count:", candidate_count)
     print("Model:", model_path)
     print()
 
-    baseline_policies = {
-        "FIFO": lambda: FIFOPolicy(),
-        "LRU": lambda: LRUPolicy(),
-        "LFU": lambda: LFUPolicy(),
-        "Aged LFU": lambda: AgedLFUPolicy(
-            aging_interval=10 * capacity
-        ),
-        "Belady": lambda: BeladyPolicy(requests),
-    }
-
     results = []
 
-    for name, factory in baseline_policies.items():
-        policy = factory()
+    # Baselines are needed for final test evaluation, not for selecting K.
+    if region == "test":
+        baseline_policies = {
+            "FIFO": lambda: FIFOPolicy(),
+            "LRU": lambda: LRUPolicy(),
+            "LFU": lambda: LFUPolicy(),
+            "Aged LFU": lambda: AgedLFUPolicy(
+                aging_interval=10 * capacity
+            ),
+            "Belady": lambda: BeladyPolicy(requests),
+        }
 
-        hits, misses, compulsory, evictions = simulate(
-            requests, capacity, policy, warmup
-        )
+        for name, factory in baseline_policies.items():
+            policy = factory()
 
-        hit_ratio = hits / (hits + misses)
+            hits, misses, compulsory, evictions = simulate(
+                requests,
+                capacity,
+                policy,
+                warmup,
+                end_index=end_index,
+            )
 
-        results.append({
-            "policy": name,
-            "seed": "",
-            "hits": hits,
-            "misses": misses,
-            "compulsory_misses": compulsory,
-            "evictions": evictions,
-            "hit_ratio": hit_ratio,
-            "mean_eviction_us": "",
-            "p99_eviction_us": "",
-        })
+            hit_ratio = hits / (hits + misses) if hits + misses else 0.0
 
-        print(
-            f"{name:<12} Hit ratio: {hit_ratio:.4f} "
-            f"Hits: {hits} Misses: {misses}"
-        )
+            results.append({
+                "policy": name,
+                "seed": "",
+                "hits": hits,
+                "misses": misses,
+                "compulsory_misses": compulsory,
+                "evictions": evictions,
+                "hit_ratio": hit_ratio,
+                "mean_eviction_us": "",
+                "p99_eviction_us": "",
+            })
+
+            print(
+                f"{name:<12} Hit ratio: {hit_ratio:.4f} "
+                f"Hits: {hits} Misses: {misses}"
+            )
 
     print("\nLearned policy:")
 
@@ -100,14 +131,18 @@ def run_experiment(trace_path, capacity_fraction, model_path, output_path):
             model=model,
             warmup=warmup,
             seed=seed,
-            candidate_count=32,
+            candidate_count=candidate_count,
         )
 
         hits, misses, compulsory, evictions = simulate(
-            requests, capacity, policy, warmup
+            requests,
+            capacity,
+            policy,
+            warmup,
+            end_index=end_index,
         )
 
-        hit_ratio = hits / (hits + misses)
+        hit_ratio = hits / (hits + misses) if hits + misses else 0.0
         learned_hit_ratios.append(hit_ratio)
 
         times = policy.model_eviction_times
@@ -140,29 +175,33 @@ def run_experiment(trace_path, capacity_fraction, model_path, output_path):
         f"{statistics.mean(learned_hit_ratios):.4f}"
     )
 
-    # Validate experiment results
-    measured_requests = total_requests - warmup
+    # Validate experiment results.
+    measured_requests = end_index - warmup
 
     for row in results:
         assert row["hits"] + row["misses"] == measured_requests, (
             f'Invalid request count for {row["policy"]}'
         )
 
-    compulsory_counts = [row["compulsory_misses"] for row in results]
+    compulsory_counts = [
+        row["compulsory_misses"] for row in results
+    ]
+
     assert len(set(compulsory_counts)) == 1, (
-        "Compulsory miss counts differ between policies"
+        "Compulsory miss counts differ between policies or seeds"
     )
 
-    belady_hits = next(
-        row["hits"] for row in results
-        if row["policy"] == "Belady"
-    )
+    if region == "test":
+        belady_hits = next(
+            row["hits"] for row in results
+            if row["policy"] == "Belady"
+        )
 
-    for row in results:
-        if row["policy"] == "Learned":
-            assert row["hits"] <= belady_hits, (
-                f'Learned policy exceeded Belady for seed {row["seed"]}'
-            )
+        for row in results:
+            if row["policy"] == "Learned":
+                assert row["hits"] <= belady_hits, (
+                    f'Learned policy exceeded Belady for seed {row["seed"]}'
+                )
 
     print("\nAll experiment validation checks passed.")
 
@@ -170,7 +209,10 @@ def run_experiment(trace_path, capacity_fraction, model_path, output_path):
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with output_path.open("w", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=list(results[0].keys()))
+        writer = csv.DictWriter(
+            file,
+            fieldnames=list(results[0].keys()),
+        )
         writer.writeheader()
         writer.writerows(results)
 
@@ -184,6 +226,12 @@ if __name__ == "__main__":
     parser.add_argument("--capacity-fraction", type=float, required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--candidate-count", type=int, default=32)
+    parser.add_argument(
+        "--region",
+        choices=["validation", "test"],
+        default="test",
+    )
 
     args = parser.parse_args()
 
@@ -191,5 +239,7 @@ if __name__ == "__main__":
         args.trace,
         args.capacity_fraction,
         args.model,
-        args.output
+        args.output,
+        args.candidate_count,
+        args.region,
     )
