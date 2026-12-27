@@ -7,7 +7,7 @@ from sim.feature_state import FeatureState
 
 
 class LearnedPolicy(EvictionPolicy):
-    def __init__(self, model, warmup, seed=42, candidate_count=32):
+    def __init__(self, model, warmup, seed=42, candidate_count=32, feature_names=None):
         self.model = model
         self.warmup = warmup
         self.candidate_count = candidate_count
@@ -19,7 +19,12 @@ class LearnedPolicy(EvictionPolicy):
         self.candidates = []
         self.positions = {}
 
-        self.feature_names = FeatureState.FEATURE_NAMES
+        if feature_names is not None:
+            self.feature_names = feature_names
+        elif hasattr(model, "feature_name"):
+            self.feature_names = model.feature_name()
+        else:
+            self.feature_names = FeatureState.FEATURE_NAMES
 
         self.eviction_times = []
         self.model_eviction_times = []

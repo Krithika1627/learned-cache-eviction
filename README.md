@@ -130,6 +130,25 @@ Models trained on 052 or 029 beat the best online policy on every other cluster.
 
 More candidates did not help on clusters 052 and 029 and cost linearly more per eviction. K = 32 is used everywhere because it is within 0.5 points of the best K on every cluster.
 
+### Feature ablation (validation window, 1% capacity, mean of 3 sampling seeds)
+
+One model per feature set, same settings as the main model. Hit ratio:
+
+| Features | 052 | 029 | 017 |
+|---|---|---|---|
+| LRU (reference) | 0.4661 | 0.4632 | 0.3904 |
+| Recency (time since last access, time in cache) | 0.4706 | 0.4622 | 0.4665 |
+| + frequency (access count) | 0.4944 | 0.4741 | 0.5143 |
+| + gaps (three gaps, mean gap) | 0.5089 | 0.4924 | 0.5214 |
+| Decayed frequency only (3 half-lives) | 0.5041 | 0.4928 | 0.5226 |
+| **All 10 features** | **0.5107** | **0.4961** | **0.5238** |
+
+- Recency features alone are about LRU-level on 052 and 029. Frequency is the largest single improvement, and gaps add 0.7–1.8 points.
+- The three decayed-frequency features alone reach 85–99% of the full model's gain over LRU.
+- Which half-life matters differs by cluster: 100,000 requests on 052, 10,000 on 017, both on 029.
+- LRU is not the best online policy on cluster017 (LFU is), so gains over LRU there overstate the improvement over the best classic policy.
+- One training run per variant on the validation window; differences under about 0.3 points are treated as ties.
+
 ## Setup
 
 ```

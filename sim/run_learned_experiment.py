@@ -35,6 +35,7 @@ def run_experiment(
     output_path,
     candidate_count,
     region="test",
+    include_lru=False,
 ):
     if candidate_count < 1:
         raise ValueError("Candidate count must be at least 1.")
@@ -121,6 +122,36 @@ def run_experiment(
                 f"{name:<12} Hit ratio: {hit_ratio:.4f} "
                 f"Hits: {hits} Misses: {misses}"
             )
+    
+    elif region == "validation" and include_lru:
+        policy = LRUPolicy()
+
+        hits, misses, compulsory, evictions = simulate(
+            requests,
+            capacity,
+            policy,
+            warmup,
+            end_index=end_index,
+        )
+
+        hit_ratio = hits / (hits + misses) if hits + misses else 0.0
+
+        results.append({
+            "policy": "LRU",
+            "seed": "",
+            "hits": hits,
+            "misses": misses,
+            "compulsory_misses": compulsory,
+            "evictions": evictions,
+            "hit_ratio": hit_ratio,
+            "mean_eviction_us": "",
+            "p99_eviction_us": "",
+        })
+
+        print(
+            f"LRU          Hit ratio: {hit_ratio:.4f} "
+            f"Hits: {hits} Misses: {misses}"
+        )
 
     print("\nLearned policy:")
 
@@ -132,6 +163,7 @@ def run_experiment(
             warmup=warmup,
             seed=seed,
             candidate_count=candidate_count,
+            feature_names=model.feature_name()
         )
 
         hits, misses, compulsory, evictions = simulate(
@@ -232,6 +264,7 @@ if __name__ == "__main__":
         choices=["validation", "test"],
         default="test",
     )
+    parser.add_argument("--include-lru", action="store_true")
 
     args = parser.parse_args()
 
@@ -242,4 +275,5 @@ if __name__ == "__main__":
         args.output,
         args.candidate_count,
         args.region,
+        args.include_lru,
     )

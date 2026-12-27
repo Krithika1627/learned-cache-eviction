@@ -18,7 +18,7 @@ def test_feature_equivalence():
         model=DummyModel(),
         warmup=warmup,
         seed=42,
-        candidate_count=3
+        candidate_count=3,
     )
 
     cache = {}

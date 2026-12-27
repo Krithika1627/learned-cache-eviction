@@ -1,0 +1,28 @@
+{
+    "features": [
+        "time_since_last_access",
+        "time_in_cache"
+    ],
+    "horizon": 6529,
+    "candidate_count": 32,
+    "training_rows": 1274720,
+    "validation_rows": 302304,
+    "validation_events": 9447,
+    "best_iteration": 291,
+    "bad_eviction_rates": {
+        "random": 0.4411982639991532,
+        "lru": 0.36540700751561345,
+        "model": 0.29363819201863023,
+        "oracle": 0.0
+    },
+    "feature_importance": {
+        "time_in_cache": {
+            "gain": 7355383.070071027,
+            "split": 4238
+        },
+        "time_since_last_access": {
+            "gain": 380362.1416989714,
+            "split": 4492
+        }
+    }
+}

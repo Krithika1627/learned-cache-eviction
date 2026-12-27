@@ -86,6 +86,11 @@ def main():
     parser.add_argument("--horizon", type=int, required=True)
     parser.add_argument("--model-output", required=True)
     parser.add_argument("--results-output", required=True)
+    parser.add_argument(
+        "--features",
+        default="all",
+        help="Comma-separated feature names, or 'all'"
+    )
 
     args = parser.parse_args()
 
@@ -98,10 +103,28 @@ def main():
     print(f"Validation rows: {len(validation):,}")
     print(f"Horizon: {args.horizon:,}")
 
-    X_train = train[FEATURES]
+    if args.features == "all":
+        selected_features = FEATURES.copy()
+    else:
+        selected_features = [
+            name.strip() for name in args.features.split(",")
+        ]
+
+        invalid = [
+            name for name in selected_features
+            if name not in FEATURES
+        ]
+
+        if invalid:
+            raise ValueError(f"Invalid features: {invalid}")
+
+        if not selected_features:
+            raise ValueError("At least one feature is required.")
+
+    X_train = train[selected_features]
     y_train = train["label"]
 
-    X_validation = validation[FEATURES]
+    X_validation = validation[selected_features]
     y_validation = validation["label"]
 
     print("\nTraining LightGBM...")
@@ -159,7 +182,7 @@ def main():
 
     importances = {}
 
-    for i, feature in enumerate(FEATURES):
+    for i, feature in enumerate(selected_features):
         importances[feature] = {
             "gain": float(importance_gain[i]),
             "split": int(importance_split[i])
@@ -179,6 +202,7 @@ def main():
         print(f"{feature:>25}: {values['gain']:.2f}")
 
     results = {
+        "features": selected_features,
         "horizon": args.horizon,
         "candidate_count": CANDIDATE_COUNT,
         "training_rows": len(train),
