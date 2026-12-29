@@ -6,6 +6,10 @@ An experimental evaluation of machine-learning-based cache eviction against trad
 
 **Headline (3 Twitter cache clusters × 4 cache sizes, last 50% of each trace):** the learned policy beats the best of FIFO, LRU, LFU and Aged LFU in all 12 settings, by 0.2 to 8.2 points of hit ratio, closing 2–50% of the gap to Belady's offline optimum (median 41%). One setting, cluster029 at 0.1% capacity, is a near-tie.
 
+![Hit ratio by cluster and cache size](docs/results.png)
+
+*Hit ratio on the test window (last 50% of each trace), mean of 3 seeds. Gray bars are the best of FIFO, LRU, LFU and Aged LFU in each setting (named above the bar); blue is the learned policy, and green is Belady's offline optimum. Labels above blue bars show percentage-point gains over the best online policy.*
+
 ## Results across all capacities (test window, mean of 3 seeds)
 
 <!-- RESULTS:START -->
