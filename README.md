@@ -1,6 +1,6 @@
 # Learned Cache Eviction
 
-![Tests](https://github.com/Krithika1627/learned-cache-eviction/actions/workflows/tests.yml/badge.svg)
+![Tests](https://github.com/Krithika1627/learned-cache-eviction/actions/workflows/tests.yml/badge.svg?branch=main)
 
 An experimental evaluation of machine-learning-based cache eviction against traditional replacement policies and Belady's offline optimum.
 
